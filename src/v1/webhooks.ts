@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { seg } from './path';
 import {
     WebhooksResponseSchema,
     WebhookEventsResponseSchema,
@@ -76,6 +77,6 @@ export class WebhooksAPI {
         if (filters.createdBefore) params.append('created_before', filters.createdBefore);
         if (filters.createdAfter)  params.append('created_after', filters.createdAfter);
 
-        return this.baseFetch(`/webhooks/${webhookId}/events?${params.toString()}`, WebhookEventsResponseSchema);
+        return this.baseFetch(`/webhooks/${seg(webhookId)}/events?${params.toString()}`, WebhookEventsResponseSchema);
     }
 }

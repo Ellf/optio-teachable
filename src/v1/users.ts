@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { seg } from './path';
 import { UserSearchResponseSchema, UserDetailSchema } from './schemas';
 
 /**
@@ -61,7 +62,7 @@ export class UsersAPI {
      * const user = await usersAPI.getById(123456);
      */
     async getById(id: number) {
-        const endpoint = `/users/${id}`;
+        const endpoint = `/users/${seg(id)}`;
         return this.baseFetch(endpoint, UserDetailSchema);
     }
 
