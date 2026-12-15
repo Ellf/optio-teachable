@@ -540,6 +540,7 @@ export interface CourseProgress extends z.infer<typeof CourseProgressSchema> {}
 
 /**
  * Wrapper for the `/courses/:id/lectures/:id` endpoint response.
+ */
 export interface LectureDetailResponse extends z.infer<typeof LectureDetailResponseSchema> {}
 
 /** @hidden */

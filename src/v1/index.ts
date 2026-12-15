@@ -67,6 +67,7 @@ export class TeachableV1 {
     /**
      * The internal authenticated fetch method shared across all resource sub-clients.
      * Sends a GET request to the given endpoint, validates the response status,
+     * logs the request and response when debug mode is on,
      * and parses the JSON response body against the provided Zod schema.
      *
      * @template T - The expected return type, inferred from the Zod schema.
@@ -78,7 +79,13 @@ export class TeachableV1 {
      *
      */
     private async fetchTeachable<T>(endpoint: string, schema: any): Promise<T> {
-        const response = await fetch(`${this.baseUrl}${endpoint}`, {
+        const url = `${this.baseUrl}${endpoint}`;
+
+        if (this.enableDebug) {
+            console.log(`[Teachable Debug] 📡 GET ${url}`);
+        }
+
+        const response = await fetch(url, {
             headers: {
                 'apiKey': this.apiKey,
                 'Accept': 'application/json',
@@ -86,10 +93,18 @@ export class TeachableV1 {
         });
 
         if (!response.ok) {
-            throw new Error(`Teachable V1 Error: ${response.status} ${await response.text()}`);
+            const errorText = await response.text();
+            if (this.enableDebug) {
+                console.error(`[Teachable Debug] ❌ Error ${response.status}:`, errorText);
+            }
+            throw new Error(`Teachable V1 Error: ${response.status} ${errorText}`);
         }
 
         const rawData = await response.json();
+
+        if (this.enableDebug) {
+            console.log(`[Teachable Debug] ✅ Response:`, JSON.stringify(rawData, null, 2));
+        }
         const result = schema.safeParse(rawData);
 
         if (!result.success) {
@@ -112,7 +127,7 @@ export class TeachableV1 {
      * @param endpoint - The API endpoint path (e.g. `/enrollments`), appended to the base URL.
      * @param logOutput - If `true`, forces request/response logging for this call regardless of `enableDebug`. Defaults to `false`.
      * @returns A promise resolving to the raw, unparsed JSON response.
-     * @throws {Error} If the response status is not OK, including the status code.
+     * @throws {Error} If the response status is not OK, including the status code and response body.
      * @example
      * // Explore an endpoint without a schema
      * const raw = await client.v1.getRaw('/enrollments', true);
@@ -133,8 +148,10 @@ export class TeachableV1 {
 
         if (!response.ok) {
             const errorText = await response.text();
-            console.error(`[Teachable Debug] ❌ Error ${response.status}:`, errorText);
-            throw new Error(`Raw Fetch Error: ${response.status}`);
+            if (this.enableDebug || logOutput) {
+                console.error(`[Teachable Debug] ❌ Error ${response.status}:`, errorText);
+            }
+            throw new Error(`Raw Fetch Error: ${response.status} ${errorText}`);
         }
 
         const data = await response.json();

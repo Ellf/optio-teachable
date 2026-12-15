@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { seg } from './path';
 import {
     PricingPlansResponseSchema,
     PricingPlanDetailResponseSchema,
@@ -55,6 +56,6 @@ export class PricingPlansAPI {
      * console.log(`${pricing_plan.name} — ${pricing_plan.currency} ${pricing_plan.price}`);
      */
     async getById(id: number) {
-        return this.baseFetch(`/pricing_plans/${id}`, PricingPlanDetailResponseSchema);
+        return this.baseFetch(`/pricing_plans/${seg(id)}`, PricingPlanDetailResponseSchema);
     }
 }

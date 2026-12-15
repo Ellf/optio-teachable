@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TeachableClient } from '../src';
+import type { LectureDetailResponse } from '../src';
 import { courseList, userList } from './fixtures';
 import { lastUrl, mockFetch } from './helpers';
 
@@ -107,10 +108,64 @@ describe('getRaw', () => {
         expect(log).toHaveBeenCalledTimes(2);
     });
 
-    it('throws with the status on an error response', async () => {
+    it('throws with the status and body on an error response', async () => {
         mockFetch('boom', 500);
-        vi.spyOn(console, 'error').mockImplementation(() => {});
         await expect(new TeachableClient('key').v1.getRaw('/users'))
-            .rejects.toThrow('Raw Fetch Error: 500');
+            .rejects.toThrow('Raw Fetch Error: 500 boom');
+    });
+
+    it('does not log the error body when debug is off', async () => {
+        mockFetch('private detail', 500);
+        const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+        await new TeachableClient('key').v1.getRaw('/users').catch(() => {});
+        expect(error).not.toHaveBeenCalled();
+    });
+});
+
+describe('debug mode on validated requests', () => {
+    it('logs nothing when debug is off', async () => {
+        mockFetch(userList);
+        const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+        await new TeachableClient('key').v1.users.getList();
+        expect(log).not.toHaveBeenCalled();
+    });
+
+    it('logs the request and response when debug is on', async () => {
+        mockFetch(userList);
+        const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+        await new TeachableClient('key', true).v1.users.getList();
+        expect(log).toHaveBeenCalledWith(`[Teachable Debug] 📡 GET ${BASE}/users?page=1&per=20`);
+        expect(log).toHaveBeenCalledTimes(2);
+    });
+
+    it('logs the error body when debug is on', async () => {
+        mockFetch('nope', 404);
+        const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+        await new TeachableClient('key', true).v1.users.getById(1).catch(() => {});
+        expect(error).toHaveBeenCalledWith('[Teachable Debug] ❌ Error 404:', 'nope');
+    });
+});
+
+describe('path IDs', () => {
+    it('encodes an ID so it stays a single path segment', async () => {
+        const fetchMock = mockFetch({});
+        const id = '1/../../webhooks' as unknown as number;
+        await new TeachableClient('key').v1.courses.getById(id).catch(() => {});
+        expect(lastUrl(fetchMock)).toBe(`${BASE}/courses/1%2F..%2F..%2Fwebhooks`);
+    });
+
+    it.each(['', '.', '..'])('rejects the dot or empty segment %j without sending a request', async (id) => {
+        const fetchMock = mockFetch({});
+        await expect(new TeachableClient('key').v1.users.getById(id as unknown as number))
+            .rejects.toThrow('Invalid Teachable ID');
+        expect(fetchMock).not.toHaveBeenCalled();
+    });
+});
+
+describe('exported types', () => {
+    it('exports LectureDetailResponse', () => {
+        // Compile-time check: this fails `npm run typecheck` if the type is not exported.
+        const sample: Pick<LectureDetailResponse, 'lecture'> | undefined = undefined;
+        expect(sample).toBeUndefined();
     });
 });

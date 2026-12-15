@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { seg } from './path';
 import {
     CoursesResponseSchema,
     CourseDetailResponseSchema,
@@ -79,7 +80,7 @@ export class CoursesAPI {
      * const { course } = await coursesAPI.getById(42);
      */
     async getById(id: number) {
-        return this.baseFetch(`/courses/${id}`, CourseDetailResponseSchema);
+        return this.baseFetch(`/courses/${seg(id)}`, CourseDetailResponseSchema);
     }
 
     /**
@@ -120,7 +121,7 @@ export class CoursesAPI {
         if (filters.enrolledInBefore)  params.append('enrolled_in_before', filters.enrolledInBefore);
         if (filters.sortDirection)     params.append('sort_direction', filters.sortDirection);
 
-        return this.baseFetch(`/courses/${courseId}/enrollments?${params.toString()}`, EnrolmentsResponseSchema);
+        return this.baseFetch(`/courses/${seg(courseId)}/enrollments?${params.toString()}`, EnrolmentsResponseSchema);
     }
 
     /**
@@ -134,7 +135,7 @@ export class CoursesAPI {
      * const { lecture } = await coursesAPI.getLecture(42, 7);
      */
     async getLecture(courseId: number, lectureId: number) {
-        return this.baseFetch(`/courses/${courseId}/lectures/${lectureId}`, LectureDetailResponseSchema);
+        return this.baseFetch(`/courses/${seg(courseId)}/lectures/${seg(lectureId)}`, LectureDetailResponseSchema);
     }
 
     /**
@@ -164,7 +165,7 @@ export class CoursesAPI {
             page: String(page),
             per: String(per),
         });
-        return this.baseFetch(`/courses/${courseId}/progress?${params.toString()}`, CourseProgressResponseSchema);
+        return this.baseFetch(`/courses/${seg(courseId)}/progress?${params.toString()}`, CourseProgressResponseSchema);
     }
 
     /**
@@ -185,7 +186,7 @@ export class CoursesAPI {
      */
     async getQuizIds(courseId: number, lectureId: number) {
         return this.baseFetch(
-            `/courses/${courseId}/lectures/${lectureId}/quizzes`,
+            `/courses/${seg(courseId)}/lectures/${seg(lectureId)}/quizzes`,
             QuizIdsResponseSchema
         );
     }
@@ -208,7 +209,7 @@ export class CoursesAPI {
      */
     async getQuiz(courseId: number, lectureId: number, quizId: number) {
         return this.baseFetch(
-            `/courses/${courseId}/lectures/${lectureId}/quizzes/${quizId}`,
+            `/courses/${seg(courseId)}/lectures/${seg(lectureId)}/quizzes/${seg(quizId)}`,
             LectureQuizResponseSchema
         );
     }
@@ -238,7 +239,7 @@ export class CoursesAPI {
      */
     async getQuizResponses(courseId: number, lectureId: number, quizId: number) {
         return this.baseFetch(
-            `/courses/${courseId}/lectures/${lectureId}/quizzes/${quizId}/responses`,
+            `/courses/${seg(courseId)}/lectures/${seg(lectureId)}/quizzes/${seg(quizId)}/responses`,
             QuizResponsesResponseSchema
         );
     }
@@ -279,7 +280,7 @@ export class CoursesAPI {
 
         const query = params.toString() ? `?${params.toString()}` : '';
         return this.baseFetch(
-            `/courses/${courseId}/lectures/${lectureId}/videos/${videoId}${query}`,
+            `/courses/${seg(courseId)}/lectures/${seg(lectureId)}/videos/${seg(videoId)}${query}`,
             LectureVideoResponseSchema
         );
     }
