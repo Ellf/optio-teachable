@@ -4,6 +4,8 @@ A lightweight, strictly-typed Node.js wrapper for the Teachable v1 API. Built on
 
 > Full documentation available at [useoptio.dev](https://useoptio.dev)
 
+> **V2 (beta): in progress on this branch.** See [`src/v2/README.md`](src/v2/README.md) for which V2 endpoints are live, how they map to v1, and the plan.
+
 ---
 
 ## Features
