@@ -6,9 +6,10 @@
 >   and above. Routes, shapes and scopes can still change.
 > - The V2 client will be **read-only (GET only)**, like v1. Write endpoints are listed below so you can see
 >   the whole API, but the SDK won't call them.
-> - **"Live"** means a read-only probe with a real beta key got a 200 back from that route. The probes ran
->   on 18 Aug, 11, 12 and 14 Sept 2026, with a users check on 6 Nov 2026. Teachable's public docs were
->   checked on **16 Dec 2026**.
+> - **"Live"** means a read-only probe with a real beta key got a 200 back from that route. The latest
+>   probe ran on **17 Dec 2026** from Radar (51 GET requests, no writes) and re-confirmed every ✅ read below
+>   unless the row gives an older date. Earlier probes ran on 18 Aug, 11, 12 and 14 Sept, and 6 Nov 2026.
+>   Teachable's public docs were checked on **16 Dec 2026**.
 > - The v1 client (`client.v1.*`) doesn't change at all.
 
 ## Contents
@@ -32,6 +33,7 @@
 | ✅ | Live: returned 200 on a beta key (date in the notes) |
 | 🔒 | The route exists but the key didn't have the scope. Got a 403 `insufficient_scopes`, which names the scope it needs |
 | 📄 | In the docs or spec, but not probed yet |
+| 🟡 | The route exists (an application error, not a gateway 404), but the probed ids gave no data back. The notes give the error |
 | ❌ | Probed and got a 404 `no Route matched`, so there's no such route |
 | 🅱 | Marked "Beta" in Teachable's docs, on top of the API being in beta as a whole |
 
@@ -67,14 +69,14 @@ Base URL `https://developers.teachable.com`, `apiKey` header.
 |---|---|---|---|---|---|---|
 | List users | `GET /users` | yes (`users.getList`) | `GET /v2/users` | ✅ | planned | |
 | Find user by email | `GET /users?email=` | yes (`users.getByEmail`) | `GET /v2/users?email=` | ✅ (6 Nov) | planned | |
-| List authors | — | — | `GET /v2/users?role=author` | ✅ (14 Sept) | planned | Comes from a docs recipe, not a reference page. Author rows carry `author_bio_id` |
-| Get user | `GET /users/{u}` | yes (`users.getById`) | `GET /v2/users/{u}` | ✅ (6 Nov) | planned | Has no `notes` or `tags` (v1 returned tags). See callouts |
+| List authors | — | — | `GET /v2/users?role=author` | ✅ (17 Dec) | planned | Comes from a docs recipe, not a reference page. Author rows carry `author_bio_id` |
+| Get user | `GET /users/{u}` | yes (`users.getById`) | `GET /v2/users/{u}` | ✅ (17 Dec) | planned | Has no `notes` or `tags` (v1 returned tags). See callouts |
 | Create user | `POST /users` | no (write) | `POST /v2/users` | ✅ (6 Nov) | no (write) | |
 | Update user | `PATCH /users/{u}` | no (write) | `PATCH /v2/users/{u}` | ✅ (6 Nov) | no (write) | |
 | Delete user | — | — | `DELETE /v2/users/{u}` | 📄 | no (write) | Needs `users:delete` |
-| User's quiz responses (flat) | — | — | `GET /v2/users/{u}/quiz-responses` | ✅ (18 Aug) 🅱 | planned | The biggest win over v1. See callouts |
-| User's purchases | — | — | `GET /v2/users/{u}/purchases` | 🔒 `transactions:read` 🅱 | planned | |
-| List user sessions | — | — | `GET /v2/users/{u}/sessions` | 📄 | planned | |
+| User's quiz responses (flat) | — | — | `GET /v2/users/{u}/quiz-responses` | ✅ (17 Dec) 🅱 | planned | The biggest win over v1. See callouts |
+| User's purchases | — | — | `GET /v2/users/{u}/purchases` | ✅ (17 Dec) 🅱 | planned | Was 🔒 `transactions:read`. Rows embed `product`, `pricing` and a nullable `coupon` |
+| List user sessions | — | — | `GET /v2/users/{u}/sessions` | ✅ (17 Dec) | planned | Rows carry `ip_address` and `user_agent`, so treat them as personal data |
 | Revoke all sessions | — | — | `DELETE /v2/users/{u}/sessions` | 📄 | no (write) | |
 | Revoke one session | — | — | `DELETE /v2/users/{u}/sessions/{session_id}` | 📄 | no (write) | |
 
@@ -83,21 +85,21 @@ Base URL `https://developers.teachable.com`, `apiKey` header.
 | Operation | v1 endpoint | In v1 SDK | V2 endpoint | V2 status | In V2 SDK | Notes |
 |---|---|---|---|---|---|---|
 | List courses | `GET /courses` | yes (`courses.getList`) | `GET /v2/products/courses` | ✅ | planned | Courses now sit under `/products` |
-| Get course | `GET /courses/{c}` | yes (`courses.getById`) | `GET /v2/products/courses/{c}` | 📄 | planned | Spec has `author_bio` (with a nullable `user_id`) on the detail. Not confirmed live |
+| Get course | `GET /courses/{c}` | yes (`courses.getById`) | `GET /v2/products/courses/{c}` | ✅ (17 Dec) | planned | Live detail has `author_bio_id` only. The spec's `author_bio` object (with `user_id`) isn't there yet. See callouts |
 | Create course | — | — | `POST /v2/products/courses` | 📄 | no (write) | Needs an `author_bio_id` |
 | Update course | — | — | `PATCH /v2/products/courses/{c}` | 📄 | no (write) | |
 | Delete course | — | — | `DELETE /v2/products/courses/{c}` | 📄 | no (write) | In the 18 Aug spec, **not** in the current docs |
 | Course comments | — | — | `GET /v2/products/courses/{c}/comments` | ✅ | planned | |
 | Compliance settings | — | — | `GET /v2/products/courses/{c}/compliance` | ✅ | planned | Single object, no `meta`. Nested `requirements` and `certificate_settings` |
 | Update compliance | — | — | `PATCH /v2/products/courses/{c}/compliance` | 📄 | no (write) | |
-| User's course progress | `GET /courses/{c}/progress?user_id=` | yes (`courses.getProgress`) | `GET /v2/products/courses/{c}/users/{u}/progress` | 📄 | planned | Gives a percentage per section only |
+| User's course progress | `GET /courses/{c}/progress?user_id=` | yes (`courses.getProgress`) | `GET /v2/products/courses/{c}/users/{u}/progress` | 🟡 (17 Dec) | planned | 404 `not_found` for a user not enrolled in the course. Gives a percentage per section only |
 
 ### Sections and lectures
 
 | Operation | v1 endpoint | In v1 SDK | V2 endpoint | V2 status | In V2 SDK | Notes |
 |---|---|---|---|---|---|---|
 | List sections | (nested in course detail) | yes, via `getById` | `GET …/courses/{c}/sections` | ✅ | planned | Sections are a resource of their own in V2 |
-| Get section | — | — | `GET …/courses/{c}/sections/{s}` | 📄 | planned | |
+| Get section | — | — | `GET …/courses/{c}/sections/{s}` | ✅ (17 Dec) | planned | |
 | Create section | — | — | `POST …/courses/{c}/sections` | 📄 | no (write) | |
 | Reorder sections | — | — | `PUT …/courses/{c}/sections` | 📄 | no (write) | |
 | Update section | — | — | `PATCH …/courses/{c}/sections/{s}` | 📄 | no (write) | |
@@ -105,16 +107,16 @@ Base URL `https://developers.teachable.com`, `apiKey` header.
 | Create lecture in section | — | — | `POST …/courses/{c}/sections/{s}/lectures` | 📄 | no (write) | |
 | Reorder lectures in section | — | — | `PUT …/courses/{c}/sections/{s}/lectures` | 📄 | no (write) | |
 | List lectures | — | — | `GET …/courses/{c}/lectures` | ✅ | planned | |
-| Get lecture | `GET /courses/{c}/lectures/{l}` | yes (`courses.getLecture`) | `GET …/courses/{c}/lectures/{l}` | 📄 | planned | |
+| Get lecture | `GET /courses/{c}/lectures/{l}` | yes (`courses.getLecture`) | `GET …/courses/{c}/lectures/{l}` | ✅ (17 Dec) | planned | |
 | Update lecture | — | — | `PATCH …/courses/{c}/lectures/{l}` | 📄 | no (write) | |
 | Delete lecture | — | — | `DELETE …/courses/{c}/lectures/{l}` | 📄 | no (write) | |
-| List lecture content (attachments) | (nested in lecture) | yes, via `getLecture` | `GET …/lectures/{l}/attachments` | 📄 | planned | |
-| Get lecture content item | — | — | `GET …/lectures/{l}/attachments/{attachment_id}` | 📄 | planned | |
+| List lecture content (attachments) | (nested in lecture) | yes, via `getLecture` | `GET …/lectures/{l}/attachments` | ✅ (17 Dec) | planned | |
+| Get lecture content item | — | — | `GET …/lectures/{l}/attachments/{attachment_id}` | ✅ (17 Dec) | planned | |
 | Create, reorder, update, delete content | — | — | `POST`, `PUT`, `PATCH`, `DELETE …/lectures/{l}/attachments[/{id}]` | 📄 | no (write) | Four operations |
-| Lecture video | `GET /courses/{c}/lectures/{l}/videos/{video_id}` | yes (`courses.getVideo`) | `GET …/lectures/{l}/videos/{video_id}` | 📄 | planned | |
-| List lecture comments | — | — | `GET …/lectures/{l}/comments` | 📄 | planned | |
+| Lecture video | `GET /courses/{c}/lectures/{l}/videos/{video_id}` | yes (`courses.getVideo`) | `GET …/lectures/{l}/videos/{video_id}` | 📄 | planned | Not probed: the probed lecture had no video |
+| List lecture comments | — | — | `GET …/lectures/{l}/comments` | 🟡 (17 Dec) | planned | 409 `comments_not_available` when comments are off for the lecture |
 | Create, moderate, delete comment | — | — | `POST`, `PATCH`, `DELETE …/lectures/{l}/comments[/{comment_id}]` | 📄 | no (write) | Three operations. DELETE is new since the spec |
-| Get lecture completion for a user | — | — | `GET …/lectures/{l}/users/{u}/completion` | 📄 | planned | |
+| Get lecture completion for a user | — | — | `GET …/lectures/{l}/users/{u}/completion` | 🟡 (17 Dec) | planned | 409 `user_not_enrolled` for a user not in the course |
 | Mark lecture complete | `POST /courses/{c}/lectures/{l}/mark_complete` | no (write) | `PUT …/lectures/{l}/users/{u}/completion` | 📄 | no (write) | |
 | Mark lecture not complete | — | — | `DELETE …/lectures/{l}/users/{u}/completion` | 📄 | no (write) | New: v1 couldn't undo a completion |
 
@@ -122,8 +124,8 @@ Base URL `https://developers.teachable.com`, `apiKey` header.
 
 | Operation | v1 endpoint | In v1 SDK | V2 endpoint | V2 status | In V2 SDK | Notes |
 |---|---|---|---|---|---|---|
-| List lecture quizzes | `GET /courses/{c}/lectures/{l}/quizzes` | yes (`courses.getQuizIds`) | `GET …/lectures/{l}/quizzes` | 📄 🅱 | planned | |
-| Get quiz | `GET …/quizzes/{q}` | yes (`courses.getQuiz`) | `GET …/lectures/{l}/quizzes/{q}` | 📄 🅱 | planned | Correct answers moved: `correct_answers: string[]` became `correct_answer_id: string[]`, and `answers` became `{id, text}[]` |
+| List lecture quizzes | `GET /courses/{c}/lectures/{l}/quizzes` | yes (`courses.getQuizIds`) | `GET …/lectures/{l}/quizzes` | ✅ (17 Dec) 🅱 | planned | The probed lecture had no quizzes, so the row shape isn't confirmed |
+| Get quiz | `GET …/quizzes/{q}` | yes (`courses.getQuiz`) | `GET …/lectures/{l}/quizzes/{q}` | 📄 🅱 | planned | Correct answers moved: `correct_answers: string[]` became `correct_answer_id: string[]`, and `answers` became `{id, text}[]`. See callouts |
 | Quiz responses (all users, one quiz) | `GET …/quizzes/{q}/responses` | yes (`courses.getQuizResponses`) | `GET …/lectures/{l}/quizzes/{q}/responses` | 📄 🅱 | planned | Single object, **no pagination declared**. Could be huge on a popular quiz |
 | Create quiz | — | — | `POST …/lectures/{l}/quizzes` | 📄 | no (write) | In the 18 Aug spec, **not** in the current docs |
 | Replace quiz | — | — | `PUT …/lectures/{l}/quizzes/{q}` | 📄 | no (write) | In the 18 Aug spec, **not** in the current docs |
@@ -139,7 +141,7 @@ type. The `enrollments:*` scopes cover all product types, not only courses.
 | Operation | v1 endpoint | In v1 SDK | V2 endpoint | V2 status | In V2 SDK | Notes |
 |---|---|---|---|---|---|---|
 | List course enrolments | `GET /courses/{c}/enrollments` | yes (`courses.getEnrolments`) | `GET …/courses/{c}/enrollments` | ✅ | planned | |
-| Get a user's course enrolment | — | — | `GET …/courses/{c}/enrollments/{u}` | 📄 | planned | |
+| Get a user's course enrolment | — | — | `GET …/courses/{c}/enrollments/{u}` | ✅ (17 Dec) | planned | The probed course had no enrolments, so the shape isn't confirmed |
 | Enrol in course | `POST /enroll` | no (write) | `PUT …/courses/{c}/enrollments/{u}` | ✅ (Sept) | no (write) | An **upsert**, not a create. There's no POST |
 | Update course enrolment | — | — | `PATCH …/courses/{c}/enrollments/{u}` | 📄 | no (write) | |
 | Unenrol from course | `POST /unenroll` | no (write) | `DELETE …/courses/{c}/enrollments/{u}` | ✅ (Sept) | no (write) | |
@@ -148,21 +150,21 @@ type. The `enrollments:*` scopes cover all product types, not only courses.
 
 | Operation | v1 endpoint | In v1 SDK | V2 endpoint | V2 status | In V2 SDK | Notes |
 |---|---|---|---|---|---|---|
-| List digital downloads | — | — | `GET /v2/products/digital-downloads` | ✅ (12 Sept) | planned | Was 🔒 `digital-downloads:read` in Aug |
-| Get digital download | — | — | `GET …/digital-downloads/{dd}` | 📄 | planned | |
+| List digital downloads | — | — | `GET /v2/products/digital-downloads` | ✅ (17 Dec) | planned | Was 🔒 `digital-downloads:read` in Aug |
+| Get digital download | — | — | `GET …/digital-downloads/{dd}` | ✅ (17 Dec) | planned | |
 | Create, update, delete | — | — | `POST`, `PATCH`, `DELETE …/digital-downloads[/{dd}]` | 📄 | no (write) | Three operations |
-| List attachments | — | — | `GET …/digital-downloads/{dd}/attachments` | ✅ (12 Sept) | planned | Redirect-type attachments have a null filename and size, and a `url` |
-| Get attachment | — | — | `GET …/digital-downloads/{dd}/attachments/{attachment_id}` | 📄 | planned | |
+| List attachments | — | — | `GET …/digital-downloads/{dd}/attachments` | ✅ (17 Dec) | planned | Redirect-type attachments have a null filename and size, and a `url` |
+| Get attachment | — | — | `GET …/digital-downloads/{dd}/attachments/{attachment_id}` | ✅ (17 Dec) | planned | |
 | Create, delete attachment | — | — | `POST`, `DELETE …/attachments[/{id}]` | 📄 | no (write) | All attachments on a download must be the same kind |
-| List enrolments | — | — | `GET …/digital-downloads/{dd}/enrollments` | ✅ (Aug, Sept) | planned | |
-| Get a user's enrolment | — | — | `GET …/digital-downloads/{dd}/enrollments/{u}` | 📄 | planned | |
+| List enrolments | — | — | `GET …/digital-downloads/{dd}/enrollments` | ✅ (17 Dec) | planned | |
+| Get a user's enrolment | — | — | `GET …/digital-downloads/{dd}/enrollments/{u}` | ✅ (17 Dec) | planned | |
 | Enrol, unenrol | — | — | `PUT`, `DELETE …/digital-downloads/{dd}/enrollments/{u}` | 📄 | no (write) | |
 
 ### Product collections (bundles)
 
 | Operation | v1 endpoint | In v1 SDK | V2 endpoint | V2 status | In V2 SDK | Notes |
 |---|---|---|---|---|---|---|
-| List collections | — | — | `GET /v2/products/product-collections` | ✅ (12 Sept) | planned | `/v2/products/collections` is ❌. The segment is `product-collections` |
+| List collections | — | — | `GET /v2/products/product-collections` | ✅ | planned | `/v2/products/collections` is ❌. The segment is `product-collections`. The 17 Dec school has no collections, so the routes below weren't re-probed |
 | Get collection | — | — | `GET …/product-collections/{pc}` | 📄 | planned | |
 | Create, update, replace, delete | — | — | `POST`, `PATCH`, `PUT`, `DELETE …/product-collections[/{pc}]` | 📄 | no (write) | Four operations |
 | Products in collection | — | — | `GET …/product-collections/{pc}/products` | ✅ (12 Sept) | planned | Ignored `per_page` when probed |
@@ -173,13 +175,15 @@ type. The `enrollments:*` scopes cover all product types, not only courses.
 
 ### Memberships and coaching
 
-Neither has a reference page. They show up only in the docs' recipes and as upload types.
+Neither has a reference page. They show up only in the docs' recipes and as upload types. In Sept both GETs gave 403s
+that named a scope, which meant the routes existed. On 17 Dec both gave a gateway 404, so the routes are gone for
+this key, or were renamed.
 
 | Operation | v1 endpoint | In v1 SDK | V2 endpoint | V2 status | In V2 SDK | Notes |
 |---|---|---|---|---|---|---|
-| Get membership | — | — | `GET /v2/products/memberships` | 🔒 `memberships:read` | planned | The recipe shows `PATCH` with no id, so it looks like one membership per school |
+| Get membership | — | — | `GET /v2/products/memberships` | ❌ (17 Dec) | — | Was 🔒 `memberships:read` in Sept. The recipe shows `PATCH` with no id, so it looks like one membership per school |
 | Update membership | — | — | `PATCH /v2/products/memberships` | 📄 (recipe) | no (write) | |
-| Coaching products | — | — | `GET /v2/products/coaching` | 🔒 `coaching:read` | planned | A guessed route, but the 403 shows it exists. `type` is `creator_product` |
+| Coaching products | — | — | `GET /v2/products/coaching` | ❌ (17 Dec) | — | Was 🔒 `coaching:read` in Sept (a guessed route). `type` is `creator_product`. `…/coaching/{id}/pricing-plans` still answers 🔒 |
 | Create coaching product | — | — | `POST /v2/products/coaching` | 📄 (recipe) | no (write) | Needs an author's `author_bio_id` |
 
 ### Commerce: pricing plans, coupons, purchases, transactions
@@ -188,16 +192,16 @@ The docs mark all of these as Beta.
 
 | Operation | v1 endpoint | In v1 SDK | V2 endpoint | V2 status | In V2 SDK | Notes |
 |---|---|---|---|---|---|---|
-| List pricing plans | `GET /pricing_plans` (school-wide) | yes (`pricingPlans.getList`) | `GET /v2/products/{product_type}/{product_id}/pricing-plans` | 🔒 `pricing-plans:read` 🅱 | planned | Per product, not school-wide. The first route keyed by product type. Probed for courses, digital downloads, collections and coaching |
+| List pricing plans | `GET /pricing_plans` (school-wide) | yes (`pricingPlans.getList`) | `GET /v2/products/{product_type}/{product_id}/pricing-plans` | 🔒 `pricing-plans:read` 🅱 | planned | Per product, not school-wide. The first route keyed by product type. Still 🔒 on 17 Dec for courses, digital downloads and coaching |
 | Get pricing plan | `GET /pricing_plans/{id}` | yes (`pricingPlans.getById`) | `GET …/pricing-plans/{plan_id}` | 📄 🅱 | planned | |
 | Create, update, delete plan | — | — | `POST`, `PATCH`, `DELETE …/pricing-plans[/{plan_id}]` | 📄 🅱 | no (write) | DELETE is a soft delete |
 | List coupons | — | — | `GET /v2/products/coupons` | 🔒 `coupons:read` 🅱 | planned | With no product context it returns only school-wide coupons |
 | Get coupon | — | — | `GET /v2/products/coupons/{coupon_id}` | 📄 🅱 | planned | |
 | Create, update, delete coupon | — | — | `POST`, `PATCH`, `DELETE …/coupons[/{coupon_id}]` | 📄 🅱 | no (write) | DELETE archives (unpublishes) the coupon |
-| List purchases | — | — | `GET /v2/purchases` | 🔒 `transactions:read` 🅱 | planned | Date filters allow at most a 90-day window |
-| Get purchase | — | — | `GET /v2/purchases/{purchase_id}` | 📄 🅱 | planned | |
-| List transactions | `GET /transactions` | yes (`transactions.getList`) | `GET /v2/transactions` | 🔒 `transactions:read` 🅱 | planned | Charges, refunds, chargebacks and fees. 90-day maximum window |
-| Get transaction | — | — | `GET /v2/transactions/{transaction_id}` | 📄 🅱 | planned | |
+| List purchases | — | — | `GET /v2/purchases` | ✅ (17 Dec) 🅱 | planned | Was 🔒 `transactions:read`. Date filters allow at most a 90-day window |
+| Get purchase | — | — | `GET /v2/purchases/{purchase_id}` | ✅ (17 Dec) 🅱 | planned | |
+| List transactions | `GET /transactions` | yes (`transactions.getList`) | `GET /v2/transactions` | ✅ (17 Dec) 🅱 | planned | Was 🔒 `transactions:read`. Charges, refunds, chargebacks and fees. 90-day maximum window |
+| Get transaction | — | — | `GET /v2/transactions/{transaction_id}` | ✅ (17 Dec) 🅱 | planned | |
 | Refund transaction | — | — | `POST /v2/transactions/{transaction_id}/refund` | 📄 🅱 | no (write) | Moves money. Seen in the docs in Sept 2026, not in the 16 Dec index |
 
 ### Webhooks and uploads
@@ -258,20 +262,23 @@ still returns no correct answers, so you can't grade a quiz on the student's dev
 ## Counts
 
 Each method and path counts once. Admin covers the 97 operations in Teachable's docs index, plus 3 that are only in
-the 18 Aug spec, the refund route, the 2 memberships and 2 coaching routes from the recipes, and the 2 routes that
-returned 404.
+the 18 Aug spec, the refund route, the 2 memberships and 2 coaching routes from the recipes, and the 2 guessed routes
+that returned 404 (`/v2/products/{id}` and `/v2/products/collections`). Counts as of the 17 Dec probe.
 
 | | Admin | End-user |
 |---|---|---|
-| ✅ Live (reads) | 17 | 0 |
+| ✅ Live (reads) | 33 | 0 |
 | ✅ Live (writes, tested by hand) | 4 | 0 |
-| 🔒 Exists, needs a scope | 7 | 0 |
-| 📄 Documented, not probed | 77 | 36 |
-| ❌ No route (404) | 2 | — |
+| 🟡 Exists, no data for the probed ids | 3 | 0 |
+| 🔒 Exists, needs a scope | 2 | 0 |
+| 📄 Documented, not probed | 61 | 36 |
+| ❌ No route (404) | 4 | — |
 | **Total** | **107** | **36** |
 
-Admin reads (GET): 49 in total, of which 17 are live, 7 are 🔒, 23 are 📄 and 2 are ❌. The live reads count `?email=` and
-`?role=author` on `GET /v2/users` as part of that one operation.
+Admin reads (GET): 49 in total, of which 33 are live, 3 are 🟡, 2 are 🔒, 7 are 📄 and 4 are ❌. On 6 Nov it was 17 live,
+7 🔒, 23 📄 and 2 ❌. The live reads count `?email=` and `?role=author` on `GET /v2/users` as part of that one operation.
+The 7 reads still 📄 need an id the probed school didn't have (a video, a quiz, a coupon, a pricing plan, a
+collection).
 
 ## Where the sources disagree
 
@@ -280,14 +287,14 @@ Admin reads (GET): 49 in total, of which 17 are live, 7 are 🔒, 23 are 📄 an
 | Auth header | The guides say `apiKey:`. The recipes and the Uploads page show `Authorization: Bearer` | Only `apiKey` works. Bearer with an API key gets a **401** |
 | Rate limit | Docs prose said 100 a minute in Sept. The 16 Dec index doesn't mention one | The `ratelimit-limit` header says **360**, and that's what we saw |
 | 403 body | The Quickstart example shows a top-level `error_code` | Live bodies are `{ "error": { "code": "insufficient_scopes", "message": "Missing required scopes: …" } }` |
-| Commerce routes | Documented, marked Beta | Teachable's beta contact called them "under development" in Sept 2026, but they exist and return 🔒 403s for their scopes, even on the second key, which was issued "with the correct scopes" |
+| Commerce routes | Documented, marked Beta | Teachable's beta contact called them "under development" in Sept 2026. By 17 Dec purchases and transactions were ✅ (`transactions:read` granted), while coupons and pricing plans still gave 🔒 403s |
 | Delete course, create and replace quiz | Not in the 16 Dec docs index | In the 18 Aug spec. Dropped, or just missing from the index? |
-| Memberships and coaching | Recipes only, no reference pages | The routes exist (🔒 403s that name `memberships:read` and `coaching:read`) |
+| Memberships and coaching | Recipes only, no reference pages | Sept: 🔒 403s that named `memberships:read` and `coaching:read`. 17 Dec: gateway 404s, so no route now |
 | `GET /v2/users?role=author` | Recipe only | ✅ Live |
 | Kong headers | The spec marks `X-Consumer-Custom-ID` and `X-Credential-Identifier` required on all 57 admin operations | The gateway adds them itself. Requests work with or without them, and a junk value changed nothing. Clients must not send them |
 | End-user path | The page slugs say `current-user` | The spec says `current_user`. Unconfirmed (see above) |
 | Scope list | The spec lists the scopes the beta needs, but doesn't mention `enrollments:create` | `enrollments:create` is granted but doesn't seem to gate anything (enrolment is a PUT) |
-| Course author | Teachable said courses will also return the author's `user_id`, with no field name or date | The 18 Aug spec already has `author_bio.user_id` (nullable) on the course detail. Not checked live |
+| Course author | Teachable said courses will also return the author's `user_id`, with no field name or date | The 18 Aug spec has `author_bio.user_id` (nullable) on the course detail. Live on 17 Dec, the detail had only `author_bio_id` |
 
 ## Callouts for anyone building on V2
 
@@ -297,7 +304,9 @@ Admin reads (GET): 49 in total, of which 17 are live, 7 are 🔒, 23 are 📄 an
 2. **Two error shapes.** Gateway (Kong) rejections, such as a bad key or an unknown route:
    `{ "message", "request_id" }`. Application rejections, such as validation or scopes:
    `{ "error": { "code", "message", "details" } }`. Code that reads `body.error.code` gets `undefined` on the most
-   common failures. The SDK will fold both into one error type.
+   common failures. The SDK will fold both into one error type. Application errors include **409s** that mean
+   "nothing to show here" rather than a fault: `comments_not_available` (comments are off for the lecture) and
+   `user_not_enrolled` (completion for a user not in the course).
 3. **404 vs 403 tells you whether a route exists.** A gateway 404 `no Route matched with those values` means there's
    no such route. A 403 `insufficient_scopes` means the route exists, and the message names the scope you need. Scope
    names follow the URL segment, with hyphens: `digital-downloads:read`, `pricing-plans:read`.
@@ -346,6 +355,16 @@ Admin reads (GET): 49 in total, of which 17 are live, 7 are 🔒, 23 are 📄 an
     paginated, has 7 filters and embeds course, lecture, quiz and `grade` in each row. Answers are opt-in with
     `include_answers=true`. The nested `…/quizzes/{q}/responses` route is a single object with no pagination. The SDK
     will make the flat one the main way in.
+15. **Quiz answer ids aren't always unique.** In the Admin quiz shape each answer is `{ id, text }` and
+    `correct_answer_id` is a list of those ids. Teachable explained (Nov 2026) that the id exists for Advanced
+    Quizzes, where text can be edited or hold HTML. For plain multiple choice the id is often the answer text itself,
+    so two answers worded the same share an id. That's harmless when neither is correct. A shared id on a correct
+    answer, or on answers worded differently, can't be graded. Fill-in-the-blank and matching may resolve ids
+    differently, so grading should cover single and multiple choice only. The End-user quiz route has no correct
+    answers at all.
+16. **Course author: no `user_id` yet.** Course list and detail rows carry `author_bio_id`. Users carry
+    `author_bio_id` too, so the author can be found by matching it in `GET /v2/users?role=author`. Teachable said a
+    `user_id` is coming but didn't name the field. The SDK should check `author_bio.user_id` first, as the spec has it.
 
 ## Planned structure
 
@@ -370,23 +389,25 @@ src/
 ## Next steps
 
 1. Move the HTTP layer into `src/http/` with no change to v1 behaviour, and prove it with the existing tests.
-2. Admin client, first wave: the ✅ reads (customizations, products, courses, sections, lectures, comments,
-   compliance, enrolments, users, quiz responses, digital downloads, collections).
-3. Second wave: the 📄 reads (details, progress, completion, sessions, quizzes, videos), each probed before it
-   ships.
-4. Commerce, memberships and coaching once Teachable grants the scopes.
+2. Admin client, first wave: the ✅ reads (customizations, products, users and sessions, courses, sections,
+   lectures, attachments, comments, compliance, enrolments, quiz responses, digital downloads, collections,
+   purchases and transactions).
+3. Second wave: the 🟡 and 📄 reads (progress, completion, lecture comments, quizzes, videos, collection details),
+   each probed with ids that have data before it ships.
+4. Coupons and pricing plans once Teachable grants the scopes. Memberships and coaching once the routes are back.
 5. End-user client after that, once its host and path are confirmed.
 
 ## Open questions for Teachable
 
-1. `transactions:read`, `coupons:read`, `pricing-plans:read`, `memberships:read` and `coaching:read`: can beta keys
-   have them?
-2. Are user `notes` and `tags` coming to V2?
-3. Delete course, create quiz and replace quiz are in the Aug spec but not the current docs. Were they removed?
-4. Where is the End-user API served (school domain or `developers.teachable.com`), and is the path `current_user` or
+1. `coupons:read` and `pricing-plans:read`: can beta keys have them? (`transactions:read` was granted by 17 Dec.)
+2. `GET /v2/products/memberships` and `GET /v2/products/coaching` gave 403s in Sept and gateway 404s on 17 Dec. Were
+   they removed or renamed?
+3. Are user `notes` and `tags` coming to V2?
+4. Delete course, create quiz and replace quiz are in the Aug spec but not the current docs. Were they removed?
+5. Where is the End-user API served (school domain or `developers.teachable.com`), and is the path `current_user` or
    `current-user`?
-5. Is there an undocumented cap on the unpaginated nested quiz responses route?
-6. What's the field name for the course author's `user_id`, and is it on the list as well as the detail?
-7. Does `enrollments:create` gate anything?
-8. Will there be V2 webhook endpoints, or is v1 the place for webhooks?
-9. Will an up-to-date OpenAPI spec be published?
+6. Is there an undocumented cap on the unpaginated nested quiz responses route?
+7. What's the field name for the course author's `user_id`, and is it on the list as well as the detail?
+8. Does `enrollments:create` gate anything?
+9. Will there be V2 webhook endpoints, or is v1 the place for webhooks?
+10. Will an up-to-date OpenAPI spec be published?
