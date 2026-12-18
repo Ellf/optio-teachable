@@ -61,6 +61,33 @@ console.log(`Fetched ${users.length} users.`);
 
 All methods return strongly-typed promises validated at runtime via Zod. If the Teachable API returns unexpected data or the request fails, the client throws a descriptive error indicating exactly which field failed validation.
 
+### Handling errors
+
+When Teachable answers with an error status, the client throws a `TeachableApiError`. It keeps what Teachable sent back:
+
+| Property    | What it holds                                                                                      |
+|-------------|----------------------------------------------------------------------------------------------------|
+| `status`    | The HTTP status code, e.g. `404` or `429`                                                          |
+| `headers`   | The response headers                                                                               |
+| `body`      | The response body, parsed as JSON when it is JSON                                                  |
+| `rateLimit` | `{ limit, remaining, reset }` from Teachable's `RateLimit-*` headers; `reset` is seconds to wait   |
+
+```typescript
+import { TeachableApiError } from 'optio-teachable';
+
+try {
+  await teachable.v1.users.getList();
+} catch (error) {
+  if (error instanceof TeachableApiError && error.status === 429) {
+    const waitSeconds = error.rateLimit.reset ?? 60;
+    // Requeue the job, or wait and retry: the client never retries for you.
+  }
+  throw error;
+}
+```
+
+The message keeps its old format (`Teachable V1 Error: 429 ...`), so existing code that checks it still works. A response that doesn't match the expected schema still throws a plain `Error` listing the failing fields.
+
 ### `teachable.v1.users`
 
 | Method                           | Description                                                                                       |

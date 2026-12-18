@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { TeachableClient } from '../src';
+import { TeachableApiError, TeachableClient } from '../src';
 import type { LectureDetailResponse } from '../src';
 import { courseList, userList } from './fixtures';
 import { lastUrl, mockFetch } from './helpers';
@@ -60,6 +60,46 @@ describe('validated requests', () => {
             .rejects.toThrow('Teachable V1 Error: 404 {"error":"Not found"}');
     });
 
+    it('throws a TeachableApiError with the status, headers, body and rate limit', async () => {
+        mockFetch('{"error":"Too many requests"}', 429, {
+            'RateLimit-Limit': '360',
+            'RateLimit-Remaining': '0',
+            'RateLimit-Reset': '42',
+        });
+
+        const error = await new TeachableClient('secret-key').v1.users.getList().catch((e) => e);
+
+        expect(error).toBeInstanceOf(TeachableApiError);
+        expect(error).toBeInstanceOf(Error);
+        expect(error.name).toBe('TeachableApiError');
+        expect(error.status).toBe(429);
+        expect(error.message).toBe('Teachable V1 Error: 429 {"error":"Too many requests"}');
+        expect(error.body).toEqual({ error: 'Too many requests' });
+        expect(error.headers.get('ratelimit-reset')).toBe('42');
+        expect(error.rateLimit).toEqual({ limit: 360, remaining: 0, reset: 42 });
+    });
+
+    it('leaves rate-limit values undefined when the headers are missing or not numbers', async () => {
+        mockFetch('not json', 404, { 'RateLimit-Reset': 'soon' });
+        const error = await new TeachableClient('key').v1.users.getById(1).catch((e) => e);
+
+        expect(error.body).toBe('not json');
+        expect(error.rateLimit).toEqual({ limit: undefined, remaining: undefined, reset: undefined });
+    });
+
+    it('never puts the API key on the error', async () => {
+        mockFetch('nope', 401);
+        const error = await new TeachableClient('secret-key').v1.users.getById(1).catch((e) => e);
+        const everything = JSON.stringify({ ...error, message: error.message, headers: [...error.headers] });
+        expect(everything).not.toContain('secret-key');
+    });
+
+    it('still throws a plain Error, not a TeachableApiError, for a schema mismatch', async () => {
+        mockFetch({ users: [{ id: 'not-a-number' }] });
+        const error = await new TeachableClient('key').v1.users.getList().catch((e) => e);
+        expect(error).not.toBeInstanceOf(TeachableApiError);
+    });
+
     it('lists each field that fails the schema, by path', async () => {
         mockFetch({ users: [{ id: 'not-a-number', email: 'ada@example.com' }] });
 
@@ -112,6 +152,14 @@ describe('getRaw', () => {
         mockFetch('boom', 500);
         await expect(new TeachableClient('key').v1.getRaw('/users'))
             .rejects.toThrow('Raw Fetch Error: 500 boom');
+    });
+
+    it('throws a TeachableApiError from getRaw too', async () => {
+        mockFetch('boom', 503, { 'RateLimit-Reset': '5' });
+        const error = await new TeachableClient('key').v1.getRaw('/users').catch((e) => e);
+        expect(error).toBeInstanceOf(TeachableApiError);
+        expect(error.status).toBe(503);
+        expect(error.rateLimit.reset).toBe(5);
     });
 
     it('does not log the error body when debug is off', async () => {

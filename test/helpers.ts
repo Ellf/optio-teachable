@@ -1,15 +1,15 @@
 import { vi } from 'vitest';
 
 /**
- * Replaces global fetch with a mock that answers every request with `body`
- * and `status`. Returns the mock so tests can inspect the calls.
+ * Replaces global fetch with a mock that answers every request with `body`,
+ * `status` and any extra response `headers`. Returns the mock so tests can inspect the calls.
  */
-export function mockFetch(body: unknown, status = 200) {
+export function mockFetch(body: unknown, status = 200, headers: Record<string, string> = {}) {
     const fetchMock = vi.fn(async () => {
         const text = typeof body === 'string' ? body : JSON.stringify(body);
         return new Response(text, {
             status,
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json', ...headers },
         });
     });
     vi.stubGlobal('fetch', fetchMock);

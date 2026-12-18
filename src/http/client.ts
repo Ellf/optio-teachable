@@ -1,4 +1,5 @@
 import type { core } from 'zod';
+import { TeachableApiError } from './errors';
 
 /**
  * @module HttpClient
@@ -38,8 +39,8 @@ export class HttpClient {
      *
      * @param endpoint - The path after the base URL, e.g. `/users?page=1`.
      * @param schema - A Zod schema the response must match.
-     * @throws {Error} `<errorLabel>: <status> <body>` if the status is not OK,
-     * or a list of the failing fields if the body does not match `schema`.
+     * @throws {TeachableApiError} `<errorLabel>: <status> <body>` if the status is not OK.
+     * @throws {Error} A list of the failing fields if the body does not match `schema`.
      */
     async getJson<T>(endpoint: string, schema: any): Promise<T> {
         const rawData = await this.send(endpoint, this.options.debug, this.options.errorLabel);
@@ -59,7 +60,7 @@ export class HttpClient {
      *
      * @param endpoint - The path after the base URL.
      * @param logOutput - If `true`, logs this request even when debug mode is off.
-     * @throws {Error} `Raw Fetch Error: <status> <body>` if the status is not OK.
+     * @throws {TeachableApiError} `Raw Fetch Error: <status> <body>` if the status is not OK.
      */
     async getRaw(endpoint: string, logOutput = false): Promise<any> {
         return this.send(endpoint, this.options.debug || logOutput, 'Raw Fetch Error');
@@ -84,7 +85,12 @@ export class HttpClient {
             if (log) {
                 console.error(`[Teachable Debug] ❌ Error ${response.status}:`, errorText);
             }
-            throw new Error(`${errorLabel}: ${response.status} ${errorText}`);
+            throw new TeachableApiError(
+                `${errorLabel}: ${response.status} ${errorText}`,
+                response.status,
+                response.headers,
+                errorText,
+            );
         }
 
         const data = await response.json();
