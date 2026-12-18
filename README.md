@@ -161,6 +161,7 @@ import type {
     QuizResponseStudent,
     Webhook,
     WebhookEvent,
+    TeachableRateLimit,
 } from 'optio-teachable';
 ```
 

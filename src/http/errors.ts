@@ -12,7 +12,11 @@ export interface TeachableRateLimit {
     limit?: number;
     /** `RateLimit-Remaining`: requests left in the current window. */
     remaining?: number;
-    /** `RateLimit-Reset`: seconds until the window resets. Teachable asks you to wait this long before retrying. */
+    /**
+     * `RateLimit-Reset`: seconds until the window resets (a wait time, not a
+     * timestamp). Teachable asks you to wait this long before retrying.
+     * @see https://docs.teachable.com/docs/rate-limits
+     */
     reset?: number;
 }
 
