@@ -66,7 +66,7 @@ describe('HttpClient redirects', () => {
 
         expect(error).toBeInstanceOf(TeachableApiError);
         expect(error.status).toBe(302);
-        expect(error.message).toBe('Teachable V9 Error: 302 redirect to https://elsewhere.test refused');
+        expect(error.message).toBe('Teachable V9 Error: 302 redirect to https://elsewhere.test/steal refused');
         expect(error.headers.get('location')).toBe('https://elsewhere.test/steal');
         expect(fetchMock).toHaveBeenCalledTimes(1);
     });
@@ -74,7 +74,27 @@ describe('HttpClient redirects', () => {
     it('refuses a redirect from https down to http on the same host', async () => {
         mockFetch('', 301, { Location: 'http://example.test/v9/x' });
         await expect(new HttpClient(options).getRaw('/x'))
-            .rejects.toThrow('Raw Fetch Error: 301 redirect to http://example.test refused');
+            .rejects.toThrow('Raw Fetch Error: 301 redirect to http://example.test/v9/x refused');
+    });
+
+    it('refuses a same-origin redirect outside the base path', async () => {
+        const fetchMock = mockFetch('', 302, { Location: '/v99/admin' });
+        await expect(new HttpClient(options).getRaw('/x'))
+            .rejects.toThrow('Raw Fetch Error: 302 redirect to https://example.test/v99/admin refused');
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('refuses a redirect with credentials in the URL', async () => {
+        mockFetch('', 302, { Location: 'https://u:p@example.test/v9/x' });
+        await expect(new HttpClient(options).getRaw('/x'))
+            .rejects.toThrow('redirect to https://example.test/v9/x refused');
+    });
+
+    it('does not follow a 3xx that is not a redirect', async () => {
+        const fetchMock = mockFetch('', 300, { Location: '/v9/x' });
+        const error = await new HttpClient(options).getRaw('/x').catch((e: TeachableApiError) => e) as TeachableApiError;
+        expect(error.status).toBe(300);
+        expect(fetchMock).toHaveBeenCalledTimes(1);
     });
 
     it('follows a redirect on the same https origin, still sending the key', async () => {

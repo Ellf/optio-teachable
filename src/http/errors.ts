@@ -1,7 +1,7 @@
 /**
  * @module Errors
  * @description The error thrown when the Teachable API answers with a non-OK status,
- * a redirect to another host, or a body that is not JSON.
+ * a redirect outside the API's base URL, or a body that is not JSON.
  */
 
 /**
@@ -22,10 +22,11 @@ export interface TeachableRateLimit {
 }
 
 /**
- * Thrown when the Teachable API returns a non-OK status, redirects to another
- * host (the client only follows redirects that stay on the API's own https
- * origin, so the API key never leaves it), or sends an OK status whose body
- * is not JSON. It keeps the status,
+ * Thrown when the Teachable API returns a non-OK status, redirects outside the
+ * API's base URL (the client only follows redirects that stay under it, so the
+ * API key never leaves it), or sends an OK status whose body is not JSON. In a
+ * browser every redirect is refused, with `status` 0, because browsers hide
+ * where a redirect points. It keeps the status,
  * the response headers and the body, so you can tell a 404 from a 429 without
  * reading the message, and see how long Teachable wants you to wait.
  *

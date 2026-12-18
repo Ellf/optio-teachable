@@ -25,8 +25,11 @@ export interface HttpClientOptions {
     errorLabel: string;
 }
 
-/** The most same-origin redirects followed before giving up. */
+/** The most redirects followed before giving up. */
 const MAX_REDIRECTS = 5;
+
+/** The statuses that are redirects. Any other 3xx is returned as an error. */
+const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 
 /**
  * Sends authenticated GET requests to one Teachable API version. It only
@@ -43,7 +46,7 @@ export class HttpClient {
      * @param endpoint - The path after the base URL, e.g. `/users?page=1`.
      * @param schema - A Zod schema the response must match.
      * @throws {TeachableApiError} `<errorLabel>: <status> <body>` if the status is not OK
-     * or a redirect to another host, or `<errorLabel>: <status> response is not valid JSON`.
+     * or a redirect outside the base URL, or `<errorLabel>: <status> response is not valid JSON`.
      * @throws {Error} A list of the failing fields if the body does not match `schema`.
      */
     async getJson<T>(endpoint: string, schema: any): Promise<T> {
@@ -65,7 +68,7 @@ export class HttpClient {
      * @param endpoint - The path after the base URL.
      * @param logOutput - If `true`, logs this request even when debug mode is off.
      * @throws {TeachableApiError} `Raw Fetch Error: <status> <body>` if the status is not OK
-     * or a redirect to another host, or `Raw Fetch Error: <status> response is not valid JSON`.
+     * or a redirect outside the base URL, or `Raw Fetch Error: <status> response is not valid JSON`.
      */
     async getRaw(endpoint: string, logOutput = false): Promise<any> {
         return this.send(endpoint, this.options.debug || logOutput, 'Raw Fetch Error');
@@ -119,11 +122,16 @@ export class HttpClient {
     /**
      * Sends the GET without letting fetch follow redirects, because fetch
      * would re-send the `apiKey` header to wherever a redirect points. A
-     * redirect that stays on the base URL's https origin is followed, up to
+     * redirect that stays under the base URL (same origin, path inside its
+     * path, no credentials in the URL) is followed, up to
      * {@link MAX_REDIRECTS} hops. Any other redirect throws.
+     *
+     * Browsers and other spec-strict runtimes hide redirects from code
+     * (`opaqueredirect`), so there every redirect throws, with status `0`.
      */
     private async fetchWithSafeRedirects(url: string, log: boolean, errorLabel: string): Promise<Response> {
-        const allowedOrigin = new URL(this.options.baseUrl).origin;
+        const base = new URL(this.options.baseUrl);
+        const basePath = base.pathname.replace(/\/+$/, '');
         let current = url;
 
         for (let hop = 0; ; hop++) {
@@ -141,7 +149,7 @@ export class HttpClient {
             }
 
             const location = response.headers.get('location');
-            if (response.status < 300 || response.status >= 400 || location === null) {
+            if (!REDIRECT_STATUSES.has(response.status) || location === null) {
                 return response;
             }
 
@@ -153,8 +161,12 @@ export class HttpClient {
             }
             await response.body?.cancel();
 
-            if (!next || next.origin !== allowedOrigin) {
-                const where = next ? next.origin : 'an invalid location';
+            const insideBase = next !== undefined
+                && next.origin === base.origin
+                && next.username === '' && next.password === ''
+                && (next.pathname === basePath || next.pathname.startsWith(`${basePath}/`));
+            if (!next || !insideBase) {
+                const where = next ? `${next.origin}${next.pathname}` : 'an invalid location';
                 throw this.refuse(`${errorLabel}: ${response.status} redirect to ${where} refused`, response, log);
             }
             if (hop >= MAX_REDIRECTS) {
@@ -162,7 +174,7 @@ export class HttpClient {
             }
 
             if (log) {
-                console.log(`[Teachable Debug] ↪ ${response.status} redirect to ${next.href}`);
+                console.log(`[Teachable Debug] ↪ ${response.status} redirect to ${next.pathname}`);
             }
             current = next.href;
         }
