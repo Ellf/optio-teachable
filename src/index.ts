@@ -52,3 +52,5 @@ export { TransactionsAPI } from './v1/transactions';
 export { PricingPlansAPI } from './v1/pricing_plans';
 export { WebhooksAPI } from './v1/webhooks';
 export * from './v1/schemas';
+export { TeachableApiError } from './http/errors';
+export type { TeachableRateLimit } from './http/errors';
