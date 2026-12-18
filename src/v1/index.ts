@@ -3,7 +3,7 @@ import { CoursesAPI } from './courses';
 import { TransactionsAPI } from "./transactions";
 import { WebhooksAPI } from "./webhooks";
 import { PricingPlansAPI } from "./pricing_plans";
-import type { core } from 'zod';
+import { HttpClient } from '../http/client';
 
 /**
  * @module TeachableV1
@@ -43,6 +43,9 @@ export class TeachableV1 {
     /** The base URL for all Teachable v1 API requests. */
     private baseUrl = 'https://developers.teachable.com/v1';
 
+    /** The shared authenticated GET layer. */
+    private http: HttpClient;
+
     /**
      * Creates a new TeachableV1 instance, validates the API key,
      * and initializes all resource sub-clients with the shared fetch layer.
@@ -50,8 +53,15 @@ export class TeachableV1 {
      * @param enableDebug - If `true`, logs all outgoing requests and responses to the console. Defaults to `false`.
      * @throws {Error} If `apiKey` is not provided.
      */
-    constructor(private apiKey: string, private enableDebug = false) {
+    constructor(apiKey: string, enableDebug = false) {
         if (!apiKey) throw new Error("Teachable API Key is required");
+
+        this.http = new HttpClient({
+            baseUrl: this.baseUrl,
+            apiKey,
+            debug: enableDebug,
+            errorLabel: 'Teachable V1 Error',
+        });
 
         // Bind the fetch method so "this" context isn't lost
         const fetcher = this.fetchTeachable.bind(this);
@@ -65,55 +75,18 @@ export class TeachableV1 {
     }
 
     /**
-     * The internal authenticated fetch method shared across all resource sub-clients.
-     * Sends a GET request to the given endpoint, validates the response status,
-     * logs the request and response when debug mode is on,
-     * and parses the JSON response body against the provided Zod schema.
+     * The validated fetch passed to every resource sub-client. Delegates to the
+     * shared {@link HttpClient}, which sends the GET, checks the status, logs in
+     * debug mode and parses the body against `schema`.
      *
      * @template T - The expected return type, inferred from the Zod schema.
      * @param endpoint - The API endpoint path (e.g. `/users?page=1`), appended to the base URL.
      * @param schema - A Zod schema used to parse and validate the raw API response.
-     * both `z.ZodSchema` and `z.ZodObject` variants without additional generics.
      * @returns A promise resolving to the validated response of type `T`.
      * @throws {Error} If the response status is not OK, including the status code and response body.
-     *
      */
     private async fetchTeachable<T>(endpoint: string, schema: any): Promise<T> {
-        const url = `${this.baseUrl}${endpoint}`;
-
-        if (this.enableDebug) {
-            console.log(`[Teachable Debug] 📡 GET ${url}`);
-        }
-
-        const response = await fetch(url, {
-            headers: {
-                'apiKey': this.apiKey,
-                'Accept': 'application/json',
-            }
-        });
-
-        if (!response.ok) {
-            const errorText = await response.text();
-            if (this.enableDebug) {
-                console.error(`[Teachable Debug] ❌ Error ${response.status}:`, errorText);
-            }
-            throw new Error(`Teachable V1 Error: ${response.status} ${errorText}`);
-        }
-
-        const rawData = await response.json();
-
-        if (this.enableDebug) {
-            console.log(`[Teachable Debug] ✅ Response:`, JSON.stringify(rawData, null, 2));
-        }
-        const result = schema.safeParse(rawData);
-
-        if (!result.success) {
-            throw new Error('Teachable API response did not match expected schema.\n' +
-                result.error.issues.map((i: core.$ZodIssue) => `  - ${i.path.join('.')}: ${i.message}`).join('\n')
-            );
-        }
-
-        return result.data;
+        return this.http.getJson<T>(endpoint, schema);
     }
 
     /**
@@ -132,34 +105,7 @@ export class TeachableV1 {
      * // Explore an endpoint without a schema
      * const raw = await client.v1.getRaw('/enrollments', true);
      */
-    async getRaw(endpoint: string, logOutput = false) {
-        const url = `${this.baseUrl}${endpoint}`;
-
-        if (this.enableDebug || logOutput) {
-            console.log(`[Teachable Debug] 📡 GET ${url}`);
-        }
-
-        const response = await fetch(url, {
-            headers: {
-                'apiKey': this.apiKey,
-                'Accept': 'application/json',
-            }
-        });
-
-        if (!response.ok) {
-            const errorText = await response.text();
-            if (this.enableDebug || logOutput) {
-                console.error(`[Teachable Debug] ❌ Error ${response.status}:`, errorText);
-            }
-            throw new Error(`Raw Fetch Error: ${response.status} ${errorText}`);
-        }
-
-        const data = await response.json();
-
-        if (this.enableDebug || logOutput) {
-            console.log(`[Teachable Debug] ✅ Response:`, JSON.stringify(data, null, 2));
-        }
-
-        return data;
+    async getRaw(endpoint: string, logOutput = false): Promise<any> {
+        return this.http.getRaw(endpoint, logOutput);
     }
 }

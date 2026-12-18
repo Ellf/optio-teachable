@@ -15,7 +15,7 @@ install it, so a careless change breaks code we never see.
   `.strict()`, or a narrower type (e.g. `string` to `email()`). New values should parse; follow the pattern
   of `KNOWN_LECTURE_ATTACHMENT_KINDS`: an open string plus a list of known values. Making a field looser
   (optional, nullable, wider) is fine and not breaking.
-- **IDs in request paths go through `seg()`** from `src/v1/path.ts`. Any `${id}` interpolated into a path
+- **IDs in request paths go through `seg()`** from `src/http/path.ts`. Any `${id}` interpolated into a path
   without it is a bug: a caller in plain JavaScript can pass `'1/../webhooks'` and send the API key to a
   different endpoint. Query strings go through `URLSearchParams`, never string concatenation.
 - **The API key stays secret.** It is only ever sent in the `apiKey` header to

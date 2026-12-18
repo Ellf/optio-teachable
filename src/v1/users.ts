@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { seg } from './path';
+import { seg } from '../http/path';
 import { UserSearchResponseSchema, UserDetailSchema } from './schemas';
 
 /**
