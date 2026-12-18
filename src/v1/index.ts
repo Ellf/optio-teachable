@@ -53,7 +53,7 @@ export class TeachableV1 {
      * @param enableDebug - If `true`, logs all outgoing requests and responses to the console. Defaults to `false`.
      * @throws {Error} If `apiKey` is not provided.
      */
-    constructor(private apiKey: string, private enableDebug = false) {
+    constructor(apiKey: string, enableDebug = false) {
         if (!apiKey) throw new Error("Teachable API Key is required");
 
         this.http = new HttpClient({
@@ -75,18 +75,15 @@ export class TeachableV1 {
     }
 
     /**
-     * The internal authenticated fetch method shared across all resource sub-clients.
-     * Sends a GET request to the given endpoint, validates the response status,
-     * logs the request and response when debug mode is on,
-     * and parses the JSON response body against the provided Zod schema.
+     * The validated fetch passed to every resource sub-client. Delegates to the
+     * shared {@link HttpClient}, which sends the GET, checks the status, logs in
+     * debug mode and parses the body against `schema`.
      *
      * @template T - The expected return type, inferred from the Zod schema.
      * @param endpoint - The API endpoint path (e.g. `/users?page=1`), appended to the base URL.
      * @param schema - A Zod schema used to parse and validate the raw API response.
-     * both `z.ZodSchema` and `z.ZodObject` variants without additional generics.
      * @returns A promise resolving to the validated response of type `T`.
      * @throws {Error} If the response status is not OK, including the status code and response body.
-     *
      */
     private async fetchTeachable<T>(endpoint: string, schema: any): Promise<T> {
         return this.http.getJson<T>(endpoint, schema);

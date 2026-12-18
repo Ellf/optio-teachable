@@ -7,9 +7,10 @@ import type { core } from 'zod';
  */
 
 /**
- * Settings for {@link HttpClient}. Every value is fixed by the versioned
- * client that creates it, never by a caller, so the API key can only reach
- * the base URL that client chose.
+ * Settings for {@link HttpClient}. `baseUrl` and `errorLabel` are fixed by the
+ * versioned client that creates it, never by a caller, so the API key can only
+ * reach the base URL that client chose. `apiKey` and `debug` come from the
+ * caller through {@link TeachableClient}.
  * @internal
  */
 export interface HttpClientOptions {
