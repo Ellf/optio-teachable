@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { HttpClient } from '../src/http/client';
+import { TeachableApiError } from '../src/http/errors';
 import { seg } from '../src/http/path';
 import { mockFetch } from './helpers';
 
@@ -48,6 +49,50 @@ describe('HttpClient', () => {
         await new HttpClient(options).getRaw('/x', true);
         expect(log).toHaveBeenCalled();
         expect(JSON.stringify(log.mock.calls)).not.toContain('secret-key');
+    });
+});
+
+describe('HttpClient redirects', () => {
+    it('asks fetch not to follow redirects', async () => {
+        const fetchMock = mockFetch({});
+        await new HttpClient(options).getRaw('/x');
+        const [, init] = fetchMock.mock.lastCall as unknown as [string, RequestInit];
+        expect(init.redirect).toBe('manual');
+    });
+
+    it('turns a redirect into a TeachableApiError and never fetches the new location', async () => {
+        const fetchMock = mockFetch('', 302, { Location: 'https://elsewhere.test/steal' });
+        const error = await new HttpClient(options).getJson('/x', z.any()).catch((e: TeachableApiError) => e) as TeachableApiError;
+
+        expect(error).toBeInstanceOf(TeachableApiError);
+        expect(error.status).toBe(302);
+        expect(error.headers.get('location')).toBe('https://elsewhere.test/steal');
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('HttpClient non-JSON bodies', () => {
+    it('throws a TeachableApiError when an OK body is not JSON', async () => {
+        mockFetch('<html>Down for maintenance</html>', 200, { 'Content-Type': 'text/html' });
+        const error = await new HttpClient(options).getJson('/x', z.any()).catch((e: TeachableApiError) => e) as TeachableApiError;
+
+        expect(error).toBeInstanceOf(TeachableApiError);
+        expect(error.status).toBe(200);
+        expect(error.message).toBe('Teachable V9 Error: 200 response is not valid JSON');
+        expect(error.body).toBe('<html>Down for maintenance</html>');
+    });
+
+    it('uses the raw label from getRaw', async () => {
+        mockFetch('', 200);
+        await expect(new HttpClient(options).getRaw('/x'))
+            .rejects.toThrow('Raw Fetch Error: 200 response is not valid JSON');
+    });
+
+    it('does not log the body when debug is off', async () => {
+        mockFetch('private detail', 200);
+        const logError = vi.spyOn(console, 'error').mockImplementation(() => {});
+        await new HttpClient(options).getRaw('/x').catch(() => {});
+        expect(logError).not.toHaveBeenCalled();
     });
 });
 

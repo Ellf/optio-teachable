@@ -39,7 +39,8 @@ export class HttpClient {
      *
      * @param endpoint - The path after the base URL, e.g. `/users?page=1`.
      * @param schema - A Zod schema the response must match.
-     * @throws {TeachableApiError} `<errorLabel>: <status> <body>` if the status is not OK.
+     * @throws {TeachableApiError} `<errorLabel>: <status> <body>` if the status is not OK
+     * (a redirect counts as not OK), or `<errorLabel>: <status> response is not valid JSON`.
      * @throws {Error} A list of the failing fields if the body does not match `schema`.
      */
     async getJson<T>(endpoint: string, schema: any): Promise<T> {
@@ -60,7 +61,8 @@ export class HttpClient {
      *
      * @param endpoint - The path after the base URL.
      * @param logOutput - If `true`, logs this request even when debug mode is off.
-     * @throws {TeachableApiError} `Raw Fetch Error: <status> <body>` if the status is not OK.
+     * @throws {TeachableApiError} `Raw Fetch Error: <status> <body>` if the status is not OK
+     * (a redirect counts as not OK), or `Raw Fetch Error: <status> response is not valid JSON`.
      */
     async getRaw(endpoint: string, logOutput = false): Promise<any> {
         return this.send(endpoint, this.options.debug || logOutput, 'Raw Fetch Error');
@@ -73,11 +75,14 @@ export class HttpClient {
             console.log(`[Teachable Debug] 📡 GET ${url}`);
         }
 
+        // Never follow a redirect: fetch would re-send the apiKey header to
+        // wherever it points. A 3xx comes back as a TeachableApiError instead.
         const response = await fetch(url, {
             headers: {
                 'apiKey': this.options.apiKey,
                 'Accept': 'application/json',
-            }
+            },
+            redirect: 'manual',
         });
 
         if (!response.ok) {
@@ -93,7 +98,21 @@ export class HttpClient {
             );
         }
 
-        const data = await response.json();
+        const bodyText = await response.text();
+        let data: any;
+        try {
+            data = JSON.parse(bodyText);
+        } catch {
+            if (log) {
+                console.error(`[Teachable Debug] ❌ Response ${response.status} is not JSON:`, bodyText);
+            }
+            throw new TeachableApiError(
+                `${errorLabel}: ${response.status} response is not valid JSON`,
+                response.status,
+                response.headers,
+                bodyText,
+            );
+        }
 
         if (log) {
             console.log(`[Teachable Debug] ✅ Response:`, JSON.stringify(data, null, 2));
