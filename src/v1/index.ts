@@ -83,7 +83,7 @@ export class TeachableV1 {
      * @param endpoint - The API endpoint path (e.g. `/users?page=1`), appended to the base URL.
      * @param schema - A Zod schema used to parse and validate the raw API response.
      * @returns A promise resolving to the validated response of type `T`.
-     * @throws {TeachableApiError} If the response status is not OK. It keeps the status, headers and body.
+     * @throws {TeachableApiError} If the response status is not OK, Teachable redirects to another host, or the body is not JSON. It keeps the status, headers and body.
      */
     private async fetchTeachable<T>(endpoint: string, schema: any): Promise<T> {
         return this.http.getJson<T>(endpoint, schema);
@@ -100,7 +100,7 @@ export class TeachableV1 {
      * @param endpoint - The API endpoint path (e.g. `/enrollments`), appended to the base URL.
      * @param logOutput - If `true`, forces request/response logging for this call regardless of `enableDebug`. Defaults to `false`.
      * @returns A promise resolving to the raw, unparsed JSON response.
-     * @throws {TeachableApiError} If the response status is not OK. It keeps the status, headers and body.
+     * @throws {TeachableApiError} If the response status is not OK, Teachable redirects to another host, or the body is not JSON. It keeps the status, headers and body.
      * @example
      * // Explore an endpoint without a schema
      * const raw = await client.v1.getRaw('/enrollments', true);

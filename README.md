@@ -86,6 +86,8 @@ try {
 }
 ```
 
+It's also thrown, with that response's status, when Teachable redirects to another host (the client only follows redirects that stay on `https://developers.teachable.com`, so your API key never leaves it) or when a successful response isn't JSON, such as a maintenance page.
+
 The message keeps its old format (`Teachable V1 Error: 429 ...`), so existing code that checks it still works. A response that doesn't match the expected schema still throws a plain `Error` listing the failing fields.
 
 ### `teachable.v1.users`
